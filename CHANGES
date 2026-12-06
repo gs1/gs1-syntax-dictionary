@@ -1,6 +1,7 @@
 XXXX-XX-XX
 
 * Data relationships for (03) updated per WR 25-306
+* The latitude and longitude linters no longer accept out-of-range values on platforms where unsigned long is 32 bits, such as MSVC and wasm32.
 
 
 2026-01-27
