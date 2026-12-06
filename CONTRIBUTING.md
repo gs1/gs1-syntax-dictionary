@@ -375,12 +375,17 @@ When a linter is deprecated:
 
 GitHub Actions workflow (`.github/workflows/gs1syntaxdictionary.yml`) runs:
 
-- Linux CI with gcc and clang (with sanitizers)
-- Linux CI with slow tests enabled
-- Windows CI with MSVC
+- Linux CI with clang (ASan, LSan, UBSan and integer sanitizers) and gcc (`-fanalyzer`)
+- Linux CI under Valgrind memcheck and under MemorySanitizer
+- 32-bit Linux CI with gcc and clang (sanitizers), including a brief run of each fuzzer
+- Fuzzer build
+- Windows CI with MSVC (x86)
 - macOS CI with clang (noleak sanitizers)
+- Code coverage, requiring 100% line coverage
 - Static analysis (scan-build, cppcheck, IWYU)
-- CodeQL security analysis
+- ABI compatibility check against the latest release
+
+Separate workflows run CodeQL security analysis, Coverity Scan and Super Linter.
 
 Releases are created when tags are pushed.
 
