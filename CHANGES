@@ -2,6 +2,7 @@ XXXX-XX-XX
 
 * Data relationships for (03) updated per WR 25-306
 * The latitude and longitude linters no longer accept out-of-range values on platforms where unsigned long is 32 bits, such as MSVC and wasm32.
+* The GS1_SYNTAX_DICTIONARY_API macro now includes extern, with the new GS1_SYNTAX_DICTIONARY_EXPORT macro providing the export attributes alone for use on initialised variable definitions.
 
 
 2026-01-27
