@@ -128,6 +128,59 @@ jobs:
 
           make -C src -j "$(nproc)" fuzzer
 
+  #
+  #  32-bit build, where long and size_t are 32 bits wide, so that
+  #  arithmetic that only overflows on such platforms is exercised under
+  #  the sanitizers and by the fuzzers
+  #
+  ci-32bit:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: 32-bit CI
+        run: |
+
+          # 32-bit libc and the 32-bit sanitizer and fuzzer runtimes, and
+          # for llvm-symbolizer and lld
+          sudo apt-get update
+          sudo apt-get -y --no-install-recommends install \
+            gcc-multilib g++-multilib libclang-rt-dev llvm lld
+
+          echo '::group::Linter tests (gcc, 32-bit)'
+          make -C src -j "$(nproc)" test \
+            CC=gcc EXTRA_CFLAGS=-m32 SLOW_TESTS=yes
+          echo '::endgroup::'
+
+          echo '::group::Linter tests (clang+ASAN+LSAN+UBSAN, 32-bit)'
+          make -C src -j "$(nproc)" test \
+            SANITIZE=yes EXTRA_CFLAGS=-m32 SLOW_TESTS=yes
+          echo '::endgroup::'
+
+          echo '::group::Build fuzzers (clang+ASAN+LSAN+UBSAN, 32-bit)'
+          make -C src -j "$(nproc)" fuzzer EXTRA_CFLAGS=-m32
+          echo '::endgroup::'
+
+          echo '::group::Run each fuzzer briefly (32-bit)'
+          cd src
+          # The script is expanded by the inner shell, for each fuzzer
+          # shellcheck disable=SC2016
+          find build -name 'gs1syntaxdictionary-fuzzer-lint_*' \
+            ! -name '*.[od]' -print0 |
+            xargs -0 -n 1 -P "$(nproc)" sh -c '
+              linter="${1##*-}"
+              "$1" "corpus-${linter}" -max_len=125 -max_total_time=20 \
+                > "fuzz-${linter}.log" 2>&1 && exit 0
+              cat "fuzz-${linter}.log"
+              exit 1
+            ' _
+          echo '::endgroup::'
+
   ci-msvc:
 
     runs-on: windows-latest
@@ -339,6 +392,7 @@ jobs:
       - ci-msan
       - ci-coverage
       - ci-msvc
+      - ci-32bit
       - ci-macos
       - ci-scan-build
       - ci-abi-check
