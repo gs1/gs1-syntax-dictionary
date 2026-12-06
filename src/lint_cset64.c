@@ -40,6 +40,11 @@
  * Used to validate that an AI component conforms to `Z..99` syntax, and has
  * valid padding if provided.
  *
+ * The data is base64url, as specified by RFC 4648 section 5, whose padding is
+ * optional. When present, the padding completes the final group of four
+ * characters, so the padded data is a multiple of four characters long, with
+ * at most two pad characters.
+ *
  * Note: The length of the component is validated by the framework that calls
  * this function.
  *
@@ -51,6 +56,8 @@
  *                      not `NULL`.
  *
  * @return #GS1_LINTER_OK if okay.
+ * @return #GS1_LINTER_INVALID_CSET64_PADDING if the data has an incorrect
+ *         number of pad characters.
  * @return #GS1_LINTER_INVALID_CSET64_CHARACTER if the data contains a
  *         non-CSET 64 character.
  *
@@ -81,7 +88,7 @@ GS1_SYNTAX_DICTIONARY_API gs1_lint_err_t gs1_lint_cset64(const char* const data,
 	for (pads = 0; pads < data_len && data[data_len - pads - 1] == '='; pads++);
 	len = data_len - pads;
 
-	if (GS1_LINTER_UNLIKELY(pads > 2 || (pads > 0 && data_len % 3 != 0)))
+	if (GS1_LINTER_UNLIKELY(pads > 2 || (pads > 0 && data_len % 4 != 0)))
 		GS1_LINTER_RETURN_ERROR(
 			GS1_LINTER_INVALID_CSET64_PADDING,
 			len,
@@ -121,13 +128,14 @@ void test_lint_cset64(void)
 	UNIT_TEST_PASS(gs1_lint_cset64, "1");
 	UNIT_TEST_PASS(gs1_lint_cset64, "12");
 
+	// Padding, when present, completes a final group of four characters
 	UNIT_TEST_PASS(gs1_lint_cset64, "123");
-	UNIT_TEST_PASS(gs1_lint_cset64, "12=");
-	UNIT_TEST_PASS(gs1_lint_cset64, "1==");
+	UNIT_TEST_PASS(gs1_lint_cset64, "123=");
+	UNIT_TEST_PASS(gs1_lint_cset64, "12==");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "12=", GS1_LINTER_INVALID_CSET64_PADDING, "12*=*");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "1==", GS1_LINTER_INVALID_CSET64_PADDING, "1*==*");
 	UNIT_TEST_FAIL(gs1_lint_cset64, "===", GS1_LINTER_INVALID_CSET64_PADDING, "*===*");
 
-	UNIT_TEST_FAIL(gs1_lint_cset64, "123=", GS1_LINTER_INVALID_CSET64_PADDING, "123*=*");
-	UNIT_TEST_FAIL(gs1_lint_cset64, "12==", GS1_LINTER_INVALID_CSET64_PADDING, "12*==*");
 	UNIT_TEST_FAIL(gs1_lint_cset64, "1===", GS1_LINTER_INVALID_CSET64_PADDING, "1*===*");
 
 	UNIT_TEST_FAIL(gs1_lint_cset64, "1234=", GS1_LINTER_INVALID_CSET64_PADDING, "1234*=*");
@@ -142,6 +150,61 @@ void test_lint_cset64(void)
 	UNIT_TEST_FAIL(gs1_lint_cset64, "=234", GS1_LINTER_INVALID_CSET64_CHARACTER, "*=*234");
 	UNIT_TEST_FAIL(gs1_lint_cset64, "1=34", GS1_LINTER_INVALID_CSET64_CHARACTER, "1*=*34");
 	UNIT_TEST_FAIL(gs1_lint_cset64, "12=4", GS1_LINTER_INVALID_CSET64_CHARACTER, "12*=*4");
+
+	// RFC 4648 section 10 test vectors, which are identical in base64url,
+	// with and without their padding
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zg==");		// "f"
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zg");
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zm8=");		// "fo"
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zm8");
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zm9v");		// "foo"
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zm9vYg==");		// "foob"
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zm9vYg");
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zm9vYmE=");		// "fooba"
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zm9vYmE");
+	UNIT_TEST_PASS(gs1_lint_cset64, "Zm9vYmFy");		// "foobar"
+
+	// RFC 3548 and other examples from the Go encoding/base64 tests,
+	// converted to base64url, with and without their padding
+	UNIT_TEST_PASS(gs1_lint_cset64, "FPucA9l-");		// 14 fb 9c 03 d9 7e
+	UNIT_TEST_PASS(gs1_lint_cset64, "FPucA9k=");		// 14 fb 9c 03 d9
+	UNIT_TEST_PASS(gs1_lint_cset64, "FPucA9k");
+	UNIT_TEST_PASS(gs1_lint_cset64, "FPucAw==");		// 14 fb 9c 03
+	UNIT_TEST_PASS(gs1_lint_cset64, "FPucAw");
+	UNIT_TEST_PASS(gs1_lint_cset64, "c3VyZS4=");		// "sure."
+	UNIT_TEST_PASS(gs1_lint_cset64, "c3VyZQ==");		// "sure"
+	UNIT_TEST_PASS(gs1_lint_cset64, "c3Vy");		// "sur"
+	UNIT_TEST_PASS(gs1_lint_cset64, "c3U=");		// "su"
+	UNIT_TEST_PASS(gs1_lint_cset64, "bGVhc3VyZS4=");	// "leasure."
+	UNIT_TEST_PASS(gs1_lint_cset64, "ZWFzdXJlLg==");	// "easure."
+	UNIT_TEST_PASS(gs1_lint_cset64, "YXN1cmUu");		// "asure."
+	UNIT_TEST_PASS(gs1_lint_cset64, "__8=");		// ff ff
+	UNIT_TEST_PASS(gs1_lint_cset64, "AAAAAA");		// 00 00 00 00
+	UNIT_TEST_PASS(gs1_lint_cset64, "AAAAAA==");
+	UNIT_TEST_PASS(gs1_lint_cset64, "AAE=");		// 00 01
+	UNIT_TEST_PASS(gs1_lint_cset64, "AAE");
+
+	// The corrupt inputs from the Go encoding/base64 tests that concern
+	// the character set or padding
+	UNIT_TEST_FAIL(gs1_lint_cset64, "====", GS1_LINTER_INVALID_CSET64_PADDING, "*====*");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "x===", GS1_LINTER_INVALID_CSET64_PADDING, "x*===*");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "=AAA", GS1_LINTER_INVALID_CSET64_CHARACTER, "*=*AAA");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "A=AA", GS1_LINTER_INVALID_CSET64_CHARACTER, "A*=*AA");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "AA=A", GS1_LINTER_INVALID_CSET64_CHARACTER, "AA*=*A");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "AA==A", GS1_LINTER_INVALID_CSET64_CHARACTER, "AA*=*=A");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "AAA=AAAA", GS1_LINTER_INVALID_CSET64_CHARACTER, "AAA*=*AAAA");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "A=", GS1_LINTER_INVALID_CSET64_PADDING, "A*=*");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "A==", GS1_LINTER_INVALID_CSET64_PADDING, "A*==*");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "AA=", GS1_LINTER_INVALID_CSET64_PADDING, "AA*=*");
+	UNIT_TEST_PASS(gs1_lint_cset64, "AA==");
+	UNIT_TEST_PASS(gs1_lint_cset64, "AAA=");
+	UNIT_TEST_PASS(gs1_lint_cset64, "AAAA");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "AAAAAA=", GS1_LINTER_INVALID_CSET64_PADDING, "AAAAAA*=*");
+	UNIT_TEST_FAIL(gs1_lint_cset64, "YWJjZA=====", GS1_LINTER_INVALID_CSET64_PADDING, "YWJjZA*=====*");
+
+	// A 64-octet value, such as a digital signature, padded to 88 characters
+	UNIT_TEST_PASS(gs1_lint_cset64, "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-Pw==");
+	UNIT_TEST_PASS(gs1_lint_cset64, "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-Pw");
 
 	UNIT_TEST_PASS(gs1_lint_cset64, "");
 	UNIT_TEST_PASS(gs1_lint_cset64, "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
