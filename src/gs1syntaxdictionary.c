@@ -1,5 +1,5 @@
 /*
- * GS1 Barcode Syntax Dictionary. Copyright (c) 2022-2025 GS1 AISBL.
+ * GS1 Barcode Syntax Dictionary. Copyright (c) 2022-2026 GS1 AISBL.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -136,7 +136,7 @@ gs1_linter_t gs1_linter_from_name(const char* const name) {
  */
 #ifdef GS1_LINTER_ERR_STR_EN
 
-GS1_SYNTAX_DICTIONARY_API const char *gs1_lint_err_str[] = {
+GS1_SYNTAX_DICTIONARY_EXPORT const char *gs1_lint_err_str[] = {
 	"No issues were detected by the linter.",
 	"A non-digit character was found where a digit is expected.",
 	"A non-CSET 82 character was found where a CSET 82 character is expected.",
