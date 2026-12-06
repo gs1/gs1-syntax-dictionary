@@ -292,6 +292,16 @@ ASAN_OPTIONS="symbolize=1 detect_leaks=1" ./build/gs1syntaxdictionary-fuzzer-lin
     -jobs=$(nproc) -workers=$(nproc) corpus-lint_csum -max_len=125
 ```
 
+To build the fuzzers and run each one briefly, as CI does, failing if any
+reports a problem:
+
+```bash
+cd src
+make -j $(nproc) fuzz                       # 20 seconds per fuzzer
+make -j $(nproc) fuzz FUZZER_TIME=300       # Longer run
+make -j $(nproc) fuzz EXTRA_CFLAGS=-m32     # 32-bit build
+```
+
 ## Maintenance Tasks
 
 ### Version Numbering
@@ -378,7 +388,7 @@ GitHub Actions workflow (`.github/workflows/gs1syntaxdictionary.yml`) runs:
 - Linux CI with clang (ASan, LSan, UBSan and integer sanitizers) and gcc (`-fanalyzer`)
 - Linux CI under Valgrind memcheck and under MemorySanitizer
 - 32-bit Linux CI with gcc and clang (sanitizers), including a brief run of each fuzzer
-- Fuzzer build
+- Fuzzing, with a brief run of each fuzzer
 - Windows CI with MSVC (x86)
 - macOS CI with clang (noleak sanitizers)
 - Code coverage, requiring 100% line coverage

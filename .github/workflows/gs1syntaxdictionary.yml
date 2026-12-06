@@ -126,7 +126,7 @@ jobs:
           # For llvm-symbolizer and lld
           sudo apt-get -y --no-install-recommends install llvm lld
 
-          make -C src -j "$(nproc)" fuzzer
+          make -C src -j "$(nproc)" fuzz
 
   #
   #  32-bit build, where long and size_t are 32 bits wide, so that
@@ -162,23 +162,8 @@ jobs:
             SANITIZE=yes EXTRA_CFLAGS=-m32 SLOW_TESTS=yes
           echo '::endgroup::'
 
-          echo '::group::Build fuzzers (clang+ASAN+LSAN+UBSAN, 32-bit)'
-          make -C src -j "$(nproc)" fuzzer EXTRA_CFLAGS=-m32
-          echo '::endgroup::'
-
-          echo '::group::Run each fuzzer briefly (32-bit)'
-          cd src
-          # The script is expanded by the inner shell, for each fuzzer
-          # shellcheck disable=SC2016
-          find build -name 'gs1syntaxdictionary-fuzzer-lint_*' \
-            ! -name '*.[od]' -print0 |
-            xargs -0 -n 1 -P "$(nproc)" sh -c '
-              linter="${1##*-}"
-              "$1" "corpus-${linter}" -max_len=125 -max_total_time=20 \
-                > "fuzz-${linter}.log" 2>&1 && exit 0
-              cat "fuzz-${linter}.log"
-              exit 1
-            ' _
+          echo '::group::Fuzzers (clang+ASAN+LSAN+UBSAN, 32-bit)'
+          make -C src -j "$(nproc)" fuzz EXTRA_CFLAGS=-m32
           echo '::endgroup::'
 
   ci-msvc:

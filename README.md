@@ -142,3 +142,4 @@ There are a number of other targets that are useful for development purposes:
 
     make test [SANITIZE=yes]  # Run the unit test suite, optionally building using LLVM sanitizers
     make fuzzer               # Build fuzzers for the individual Linters. Requires LLVM libfuzzer.
+    make fuzz [FUZZER_TIME=20] # Build the fuzzers and run each one briefly, failing on any report

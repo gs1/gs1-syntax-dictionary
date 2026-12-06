@@ -31,7 +31,7 @@ BUILD_DIR = build-test
 UNIT_TEST_CFLAGS = -DUNIT_TESTS -DGS1_LINTER_ERR_STR_EN -DGS1_LINTER_CUSTOM_GCP_LOOKUP_H=test-gcp-lookup.h
 endif
 
-ifeq ($(MAKECMDGOALS),fuzzer)
+ifneq ($(filter fuzzer fuzz,$(MAKECMDGOALS)),)
 SANITIZE = yes
 FUZZER_SAN_OPT = ,fuzzer
 FUZZER_CORPUS = corpus
@@ -296,6 +296,24 @@ fuzzer: $(FUZZER_BINS) | $(FUZZER_CORPUSES)
 	done
 
 	@echo
+
+#
+#  Run each fuzzer for FUZZER_TIME seconds, several at once, failing if any
+#  of them reports a problem. -timeout bounds the time spent on any single
+#  input, which -max_total_time does not interrupt.
+#
+#    make fuzz [FUZZER_TIME=20]
+#
+FUZZER_TIME = 20
+
+.PHONY: fuzz
+fuzz: $(FUZZER_BINS) | $(FUZZER_CORPUSES)
+	@printf '%s\n' $(FUZZER_BINS) | xargs -n 1 -P `$(NPROC)` sh -c ' \
+		linter=$${1##*-}; log=$(BUILD_DIR)/fuzz-$$linter.log; \
+		echo "Fuzzing $$linter for $(FUZZER_TIME)s"; \
+		$(SAN_ENV) "$$1" $(FUZZER_CORPUS_PREFIX)$$linter -max_len=$(FUZZER_MAX_LEN) \
+			-max_total_time=$(FUZZER_TIME) -timeout=10 > "$$log" 2>&1 && exit 0; \
+		cat "$$log"; exit 1' _
 
 .PHONY: clean
 clean:
