@@ -1,5 +1,6 @@
 [codespell]
-# ISO country codes and package type codes trigger false positives
-ignore-words-list = bu,fo,nd,ot,te,ue,tre
+# ISO country codes, package type codes and base64 test data trigger false
+# positives
+ignore-words-list = aas,asure,bu,fo,leasure,nd,ot,te,ue,tre
 # Skip generated, third-party, build, and corpus files
 skip = docs,src/build*,src/acutest.h,src/corpus-*,src/slow-unit-*
