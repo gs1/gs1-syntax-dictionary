@@ -1,5 +1,5 @@
 /*
- * GS1 Barcode Syntax Dictionary. Copyright (c) 2022-2024 GS1 AISBL.
+ * GS1 Barcode Syntax Dictionary. Copyright (c) 2022-2026 GS1 AISBL.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -56,7 +56,7 @@ GS1_SYNTAX_DICTIONARY_API gs1_lint_err_t gs1_lint_yyyymmd0(const char* const dat
 
 /// \cond
 #define XX(d) ( (data[d] - '0') * 10 + (data[d+1] - '0') )
-#define YY ( XX(0) * 100 + XX(2) )
+#define YY ( (unsigned int)(XX(0) * 100 + XX(2)) )
 #define MM XX(4)
 #define DD XX(6)
 /// \endcond
