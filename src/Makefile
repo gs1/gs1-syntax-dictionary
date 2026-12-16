@@ -382,7 +382,7 @@ docs:
 
 .PHONY: copyright
 copyright:
-	sed -i -e "s/Copyright (c) \([[:digit:]]\{4\}\)\(-[[:digit:]]\{4\}\)\{0,1\} GS1 AISBL/Copyright (c) \1-$$(date +'%Y') GS1 AISBL/" $(ALL_SRCS) $(NAME).h unittest.h Makefile Doxyfile
+	sed -i -e "s/Copyright (c) \([[:digit:]]\{4\}\)\(-[[:digit:]]\{4\}\)\{0,1\} GS1 AISBL/Copyright (c) \1-$$(date +'%Y') GS1 AISBL/" -e "s/Copyright (c) \([[:digit:]]\{4\}\)-\1 GS1 AISBL/Copyright (c) \1 GS1 AISBL/" $(ALL_SRCS) $(NAME).h $(NAME)-utils.h $(NAME).pc.in unittest.h Makefile Doxyfile ../gs1-syntax-dictionary.txt
 
 .PHONY: superlinter
 superlinter:
