@@ -158,7 +158,10 @@ without modifying the library code.
 | `gs1syntaxdictionary-utils.h` | Utility macros used by linter implementations         |
 | `gs1syntaxdictionary.c`       | Maps linter names to functions; error string lookup   |
 | `lint_*.c`                    | Individual linter implementations with embedded tests |
+| `lint__stubs.c`               | Stubs for deprecated linters                          |
 | `unittest.h`                  | Wrappers around acutest for consistent test macros    |
+| `gs1syntaxdictionary-test.c`  | Unit test runner listing each test function           |
+| `*.vcxproj`, `*.filters`      | MSVC projects, which list each source file explicitly |
 
 ### Naming Conventions
 
@@ -277,8 +280,8 @@ make -j $(nproc) test SANITIZE=yes
 # Run including slow tests
 make -j $(nproc) test SLOW_TESTS=yes
 
-# Run specific test suite (regex match on test name)
-make test TEST="test_lint_csum"
+# Run a specific test (as named in the TEST_LIST of gs1syntaxdictionary-test.c)
+make test TEST="lint_csum"
 ```
 
 ### Fuzzing
@@ -359,18 +362,56 @@ The published documentation is available at:
 To add a new Linter:
 
 1. Create `src/lint_<name>.c` following the file structure pattern above
-2. Add the error codes to `gs1syntaxdictionary.h` (in the `gs1_lint_err_t` enum)
-3. Add the corresponding error messages to `gs1_lint_err_str` in `gs1syntaxdictionary.c`
-4. Add the function declaration to `gs1syntaxdictionary.h`
-5. Add the name-to-function mapping in `gs1syntaxdictionary.c`
-6. Add the test function declaration to `unittest.h` (guarded by `#ifdef UNIT_TESTS`)
-7. Add the test function call in `gs1syntaxdictionary-test.c`
+2. Add the function declaration to `gs1syntaxdictionary.h`
+3. Add the name-to-function mapping to `name_function_map` in `gs1syntaxdictionary.c`, keeping the table sorted by name
+4. Add the test function declaration and its `TEST_LIST` entry to `gs1syntaxdictionary-test.c`
+5. Add the source file to `gs1syntaxdictionary.vcxproj`, `gs1syntaxdictionary-test.vcxproj` and their two `.vcxproj.filters` files
+6. Reference the linter from the relevant AI entries in `gs1-syntax-dictionary.txt`
+7. Document the new linter in `CHANGES`
 8. Run `make test SANITIZE=yes` to verify
-9. Run `make docs` to regenerate the documentation
+9. Run `make fuzz` to briefly fuzz each linter, including the new one
+10. Run `make docs` to regenerate the documentation
+11. Test the result in gs1-syntax-engine, as described below
+
+The Makefile requires no changes since it discovers `lint_*.c` files itself,
+both for the library and to create a fuzzer for each linter.
+
+The name-to-function mapping is searched by binary search. A unit test verifies
+that it is sorted.
+
+#### Error Codes
+
+Reuse existing error codes where they describe the problem accurately. If the
+linter requires new error codes:
+
+1. Add the error codes to the end of the `gs1_lint_err_t` enum in `gs1syntaxdictionary.h`, to maintain ABI compatibility
+2. Add the corresponding error messages to `gs1_lint_err_str` in `gs1syntaxdictionary.c`
 
 The order of error messages in `gs1_lint_err_str` must match the order of error
 codes in `gs1_lint_err_t`. A unit test verifies that the array size matches the
 enum size.
+
+#### Building on Existing Linters
+
+A linter that is a variation of another should call the existing linter rather
+than duplicate its logic. Established patterns are:
+
+- **Accepting an additional value:** Test for the additional value, otherwise
+  delegate to the base linter (e.g., `iso3166999` accepts "999" or whatever
+  `iso3166` accepts; `hhmi9999` accepts "9999" or whatever `hhmi` accepts).
+  Name such a linter after the base linter and the additional value.
+- **Restricting a more permissive linter:** Call the permissive linter, then
+  reject the values that are not wanted (e.g., `yymmdd` calls `yymmd0`, then
+  rejects a day of "00").
+- **Composing component linters:** Call each component linter on its part of
+  the data and adjust the error position by the component's offset (e.g.,
+  `hhmi` calls `hh` and `mi`).
+
+After calling another linter, `assert()` the complete set of values that it may
+return, so that the fuzzers detect when the two linters fall out of step.
+
+The unit tests of the new linter must exercise every line, since CI requires
+100% line coverage.
 
 ### Deprecating a Linter
 
