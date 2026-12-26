@@ -109,7 +109,7 @@ typedef enum
 	GS1_LINTER_NOT_ISO4217,						///< A valid ISO 4217 three-digit currency code is required.
 	GS1_LINTER_IBAN_TOO_SHORT,					///< The IBAN is too short.
 	GS1_LINTER_INVALID_IBAN_CHARACTER,				///< The IBAN contains an invalid character.
-	GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE,				///< The IBAN must start with a valid ISO 3166 two-character country code.
+	GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE,				///< The IBAN must start with a valid two-character country code.
 	GS1_LINTER_INCORRECT_IBAN_CHECKSUM,				///< The IBAN is invalid since the check characters are incorrect.
 	GS1_LINTER_DATE_TOO_SHORT,					///< The date is too short for YYMMDD format.
 	GS1_LINTER_DATE_TOO_LONG,					///< The date is too long for YYMMDD format.

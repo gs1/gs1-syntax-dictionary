@@ -24,15 +24,26 @@
  *
  * @remark The format for an IBAN is specified by [ISO 13616-1: Financial services - International bank account number (IBAN) - Part 1: Structure of the IBAN](https://www.iso.org/standard/81090.html).
  *
+ * @remark The national IBAN formats are published in the IBAN Registry that is maintained by SWIFT, the Registration Authority for ISO 13616.
+ *
  */
 
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "gs1syntaxdictionary.h"
 #include "gs1syntaxdictionary-utils.h"
 
+
+/*
+ * We align with the ISO 3166 list of country codes, extended with
+ * SWIFT-registry-only additions, because:
+ *   - ISO permits free-of-charge use of its country codes.
+ *   - SWIFT reserves all rights in its IBAN Registry.
+ *
+ */
 
 #ifndef IBAN_MIN_LENGTH
 #define IBAN_MIN_LENGTH 10  ///< No clear minimum length; sufficient for check characters.
@@ -60,7 +71,8 @@
  * @return #GS1_LINTER_INVALID_IBAN_CHARACTER if the data contains a character
  *         that isn't permissible within an IBAN.
  * @return #GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE if the leading two characters
- *         are not a valid ISO 3166 alpha-2 country code.
+ *         are neither a valid ISO 3166 alpha-2 country code nor an IBAN
+ *         Registry addition.
  *
  */
 GS1_SYNTAX_DICTIONARY_API gs1_lint_err_t gs1_lint_iban(const char* const data, size_t data_len, size_t* const err_pos, size_t* const err_len)
@@ -84,6 +96,26 @@ GS1_SYNTAX_DICTIONARY_API gs1_lint_err_t gs1_lint_iban(const char* const data, s
 		['U'] = 31, ['V'] = 32, ['W'] = 33, ['X'] = 34, ['Y'] = 35, ['Z'] = 36
 	};
 
+	/*
+	 *  Set of IBAN Registry country codes that are not ISO 3166 alpha-2
+	 *  country codes, in lexicographic order
+	 *
+	 *  "XK" (Kosovo) is in active use despite being within the range that
+	 *  ISO 3166 reserves for private use and will never assign.
+	 *
+	 *  MAINTENANCE NOTE:
+	 *
+	 *  Updates to the IBAN Registry, which must be checked for country
+	 *  codes that are not in the ISO 3166 alpha-2 country code list, are
+	 *  provided here:
+	 *
+	 *  https://www.swift.com/standards/data-standards/iban-international-bank-account-number
+	 *
+	 */
+	static const char* const iban_non_iso3166_prefixes[] = {
+		"XK",
+	};
+
 	assert(data);
 
 	/*
@@ -98,17 +130,24 @@ GS1_SYNTAX_DICTIONARY_API gs1_lint_err_t gs1_lint_iban(const char* const data, s
 		);
 
 	/*
-	 * Validate the leading two-character country code
+	 * Validate the leading two-character country code, which is either an
+	 * ISO 3166 alpha-2 country code or an IBAN Registry addition
 	 *
 	 */
-	ret = gs1_lint_iso3166alpha2(data, 2, err_pos, err_len);
+	ret = gs1_lint_iso3166alpha2(data, 2, NULL, NULL);
 	assert(ret == GS1_LINTER_OK || ret == GS1_LINTER_NOT_ISO3166_ALPHA2);
-	if (GS1_LINTER_UNLIKELY(ret == GS1_LINTER_NOT_ISO3166_ALPHA2))
-		GS1_LINTER_RETURN_ERROR(
-			GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE,
-			0,
-			2
-		);
+	if (GS1_LINTER_UNLIKELY(ret == GS1_LINTER_NOT_ISO3166_ALPHA2)) {
+		const size_t prefix_len = 2;
+		int valid;
+
+		GS1_LINTER_BINARY_SEARCH(data, prefix_len, iban_non_iso3166_prefixes, valid);
+		if (GS1_LINTER_UNLIKELY(!valid))
+			GS1_LINTER_RETURN_ERROR(
+				GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE,
+				0,
+				2
+			);
+	}
 
 	if (GS1_LINTER_UNLIKELY(data_len > IBAN_MAX_LENGTH))
 		GS1_LINTER_RETURN_ERROR(
@@ -192,6 +231,22 @@ void test_lint_iban(void)
 	UNIT_TEST_FAIL(gs1_lint_iban, "LC14BOSLxx3456789012345678901230", GS1_LINTER_INVALID_IBAN_CHARACTER, "LC14BOSL*x*x3456789012345678901230");
 
 	UNIT_TEST_FAIL(gs1_lint_iban, "XX361234567890", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*XX*361234567890");
+
+	/* "XK" is in the IBAN Registry but is not an ISO 3166 alpha-2 country code */
+	UNIT_TEST_PASS(gs1_lint_iban, "XK051212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "XK061212012345678906", GS1_LINTER_INCORRECT_IBAN_CHECKSUM, "XK*06*1212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "XK05121201234567890x", GS1_LINTER_INVALID_IBAN_CHARACTER, "XK05121201234567890*x*");
+	UNIT_TEST_FAIL(gs1_lint_iban, "XK05", GS1_LINTER_IBAN_TOO_SHORT, "*XK05*");
+
+	/* Other codes within the ISO 3166 private use range */
+	UNIT_TEST_FAIL(gs1_lint_iban, "AA051212012345678906", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*AA*051212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "QM051212012345678906", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*QM*051212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "XA051212012345678906", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*XA*051212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "XJ051212012345678906", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*XJ*051212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "XL051212012345678906", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*XL*051212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "XZ051212012345678906", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*XZ*051212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "ZZ051212012345678906", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*ZZ*051212012345678906");
+	UNIT_TEST_FAIL(gs1_lint_iban, "xk051212012345678906", GS1_LINTER_ILLEGAL_IBAN_COUNTRY_CODE, "*xk*051212012345678906");
 
 }
 

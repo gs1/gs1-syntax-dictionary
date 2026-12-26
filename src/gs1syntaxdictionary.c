@@ -164,7 +164,7 @@ GS1_SYNTAX_DICTIONARY_EXPORT const char *const gs1_lint_err_str[] = {
 	"A valid ISO 4217 three-digit currency code is required.",
 	"The IBAN is too short.",
 	"The IBAN contains an invalid character.",
-	"The IBAN must start with a valid ISO 3166 two-character country code.",
+	"The IBAN must start with a valid two-character country code.",
 	"The IBAN is invalid since the check characters are incorrect.",
 	"The date is too short.",
 	"The date is too long.",
