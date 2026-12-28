@@ -1,7 +1,8 @@
 XXXX-XX-XX
 
 * Data attribute flag ? added to Telecom GS1 AIs (8040-8043), per GS1 Digital Link Standard: URI Syntax release 1.7.0
-* Data relationships for (03) updated per WR 25-306
+* Updates to GS1 AI (22) and (20) per GSCN 25-223
+* Data relationships for (03) updated per GSCN 25-306
 * New "hhmi9999" linter that accepts a time in HHMI format or the value "9999", applied to AIs (4324) and (4325) for which the GS1 General Specifications define the time as being filled with nines when it is not necessary to specify a time.
 * The data titles for AIs (3610) to (3615), (4322), (4324), (4325), (4330) to (4333) and (7230) to (7239) were corrected to align with the GS1 General Specifications.
 * The latitude and longitude linters no longer accept out-of-range values on platforms where unsigned long is 32 bits, such as MSVC and wasm32.
